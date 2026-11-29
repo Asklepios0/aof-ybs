@@ -13,13 +13,14 @@
     <!-- Google Fonts & Tailwind & FontAwesome -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" crossorigin="anonymous">
+    <!-- Sürüm sabitlendi; bu CDN CORS başlığı göndermediği için crossorigin YOK (sw.js opak yanıtı önbelleğe alır) -->
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous">
     
     <!-- Canvas Confetti & QRCode Generator -->
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
 
     <!-- Fallback Bundled Data for Instant Offline Execution -->
     <script src="public/data/bundled_data.js"></script>
@@ -54,16 +55,28 @@
             max-width: 100%;
         }
 
+        /*
+         * DİKKAT: body'ye overflow-x: hidden VERMEYİN. overflow-x 'hidden' olunca overflow-y
+         * otomatik 'auto' olur ve body kendi kaydırma kutusuna dönüşür. Bu durumda:
+         *  - overscroll-behavior ile birlikte kaydırma sayfaya aktarılamaz (tekerlek/dokunma ölür)
+         *  - sticky header body'ye yapışır ve sayfayla birlikte kayıp gider
+         * 'clip' yatay taşmayı keser ama kaydırma kutusu oluşturmaz.
+         */
         html, body {
             touch-action: manipulation;
             -webkit-tap-highlight-color: transparent;
-            overscroll-behavior-y: none;
-            overflow-x: hidden !important;
-            max-width: 100vw !important;
-            width: 100% !important;
-            position: relative;
+            width: 100%;
             margin: 0;
             padding: 0;
+        }
+        html {
+            overflow-x: hidden;           /* html'deki değer viewport'a aktarılır; güvenli */
+            overscroll-behavior-y: none;  /* pull-to-refresh'i yalnızca kök kaydırıcıda kapat */
+        }
+        body {
+            position: relative;
+            overflow-x: hidden;           /* clip desteklemeyen eski tarayıcılar için */
+            overflow-x: clip;
         }
 
         /* 3D Flip Card Styles */
@@ -108,13 +121,14 @@
             animation: unlockAnim 0.35s ease-out forwards;
         }
 
-        /* Safe padding for iOS notches and bottom dock */
+        /* Safe padding for iOS notches and bottom dock
+           (Tailwind CDN stilleri bu bloktan SONRA eklenir; aynı elemana py-* vermeyin, bunu ezer) */
         .safe-bottom-pad {
             padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 16px));
         }
     </style>
 </head>
-<body class="bg-[#090d16] text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-sky-500 selection:text-white w-full max-w-full overflow-x-hidden">
+<body class="bg-[#090d16] text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-sky-500 selection:text-white w-full max-w-full">
 
     <!-- ================= TOP APP HEADER ================= -->
     <header class="sticky top-0 z-40 glass-panel border-b border-slate-800/90 px-2 sm:px-4 pt-[env(safe-area-inset-top,0px)] w-full max-w-full overflow-hidden">
@@ -165,7 +179,7 @@
     </header>
 
     <!-- ================= MAIN CONTAINER ================= -->
-    <main class="flex-1 max-w-5xl w-full mx-auto px-2.5 sm:px-6 py-3 safe-bottom-pad overflow-x-hidden">
+    <main class="flex-1 max-w-5xl w-full mx-auto px-2.5 sm:px-6 pt-3 safe-bottom-pad overflow-x-clip">
 
         <!-- ================= TOP COACH BANNER ================= -->
         <div id="coachBanner" class="glass-panel rounded-2xl p-3 sm:p-4 border border-sky-500/25 mb-4 relative overflow-hidden shadow-lg shadow-sky-950/20 w-full max-w-full">
@@ -280,7 +294,7 @@
                     </div>
 
                     <div class="flex items-center gap-2">
-                        <select id="examSelector" onchange="loadExam(this.value)" class="w-full sm:w-auto bg-slate-900 border border-slate-700 text-amber-300 font-bold text-xs sm:text-sm rounded-xl px-3 py-2 cursor-pointer focus:outline-none focus:border-amber-400">
+                        <select id="examSelector" onchange="requestLoadExam(this.value)" class="w-full sm:w-auto bg-slate-900 border border-slate-700 text-amber-300 font-bold text-xs sm:text-sm rounded-xl px-3 py-2 cursor-pointer focus:outline-none focus:border-amber-400">
                             <option value="0">Ara Sınav (Vize) Deneme 1 (1-4. Üniteler)</option>
                             <option value="1">Ara Sınav (Vize) Deneme 2 (1-4. Üniteler)</option>
                             <option value="2">Dönem Sonu (Final) Deneme 1 (Tüm Kitap)</option>
@@ -597,7 +611,7 @@
                 </button>
             </div>
 
-            <div id="courseModalList" class="p-3 sm:p-4 space-y-2.5 overflow-y-auto">
+            <div id="courseModalList" class="p-3 sm:p-4 space-y-2.5 overflow-y-auto overscroll-contain">
                 <!-- Dynamically populated with beautiful course cards -->
             </div>
 
@@ -647,7 +661,7 @@
             </div>
 
             <!-- Modal Body -->
-            <div id="unitModalBody" class="p-3.5 sm:p-5 overflow-y-auto flex-1 space-y-3.5"></div>
+            <div id="unitModalBody" class="p-3.5 sm:p-5 overflow-y-auto overscroll-contain flex-1 space-y-3.5"></div>
 
             <!-- Modal Footer -->
             <div id="unitModalFooter" class="p-3 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between"></div>
@@ -676,7 +690,7 @@
                 </button>
             </div>
 
-            <div class="p-4 overflow-y-auto flex-1 space-y-2.5">
+            <div class="p-4 overflow-y-auto overscroll-contain flex-1 space-y-2.5">
                 <p class="text-xs text-slate-300 font-semibold mb-1">Koçuna ne sormak istersin?</p>
                 
                 <div class="space-y-1.5">
@@ -1057,14 +1071,22 @@
             ProgressManager.save();
         }
 
+        // Yerel saat dilimine göre YYYY-MM-DD (toISOString UTC verir; TR'de 00:00-03:00 arası önceki güne düşerdi)
+        function localDateKey(d = new Date()) {
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        }
+
         // PROGRESS MANAGER
         const ProgressManager = {
             KEY: 'aof_ybs_gamified_v2',
             data: {
                 xp: 0,
                 streak: 1,
-                lastActiveDate: new Date().toISOString().slice(0, 10),
+                lastActiveDate: localDateKey(),
                 completedUnits: {},
+                completedExams: {},
+                learnedFlashcards: {},
                 badges: [],
                 unlockAll: false,
                 soundMuted: false
@@ -1086,8 +1108,9 @@
                 updateTopStatsUI();
             },
             checkStreak() {
-                const today = new Date().toISOString().slice(0, 10);
+                const today = localDateKey();
                 if (this.data.lastActiveDate !== today) {
+                    // Her iki tarih de UTC gece yarısı olarak parse edilir; fark tam gün sayısıdır
                     const last = new Date(this.data.lastActiveDate);
                     const now = new Date(today);
                     const diffDays = Math.round((now - last) / (1000 * 60 * 60 * 24));
@@ -1102,8 +1125,17 @@
                 this.checkBadges();
                 this.save();
             },
+            // Bir öğeyi (sınav, kart) ilk kez işaretlendiğinde XP verir; zaten işaretliyse false döner
+            markOnce(bucket, courseId, itemId, xp) {
+                if (!this.data[bucket] || typeof this.data[bucket] !== 'object') this.data[bucket] = {};
+                const arr = this.data[bucket][courseId] || (this.data[bucket][courseId] = []);
+                if (arr.includes(itemId)) return false;
+                arr.push(itemId);
+                this.addXP(xp);
+                return true;
+            },
+            // "Kilitleri Aç" yalnızca erişimi açar; tamamlanma durumunu değiştirmez
             isUnitCompleted(courseId, unitNum) {
-                if (this.data.unlockAll) return true;
                 const arr = this.data.completedUnits[courseId] || [];
                 return arr.includes(unitNum);
             },
@@ -1223,6 +1255,7 @@
                         : 'bg-slate-800/60 hover:bg-slate-800 border-slate-700/80 text-slate-300'
                 }`;
                 card.onclick = () => {
+                    if (c.id !== currentCourseId && !confirmDiscardExam()) return;
                     selectCourse(c.id);
                     closeCourseModal();
                 };
@@ -1361,19 +1394,28 @@
             document.getElementById('roadmapPercentText').textContent = `${percent}%`;
             document.getElementById('roadmapProgressBar').style.width = `${percent}%`;
 
+            // Sıradaki (vurgulanan) seviye: kilidi açık ve tamamlanmamış ilk ünite.
+            // "Kilitleri Aç" modunda diğer açık üniteler de oynanabilir ama vurgulanmaz.
+            const firstPlayable = units.find(u =>
+                ProgressManager.isUnitUnlocked(realCourseId, u.unit_number) &&
+                !ProgressManager.isUnitCompleted(realCourseId, u.unit_number));
+
             units.forEach((u, idx) => {
                 const uNum = u.unit_number;
                 const isCompleted = ProgressManager.isUnitCompleted(realCourseId, uNum);
                 const isUnlocked = ProgressManager.isUnitUnlocked(realCourseId, uNum);
-                const isCurrent = isUnlocked && !isCompleted;
+                const isPlayable = isUnlocked && !isCompleted;
+                const isCurrent = isPlayable && firstPlayable && firstPlayable.unit_number === uNum;
 
                 const node = document.createElement('div');
                 node.className = `glass-card rounded-2xl p-3 sm:p-4 border transition-all duration-300 relative flex items-center justify-between gap-2 sm:gap-3 w-full max-w-full overflow-hidden ${
-                    isCompleted 
-                        ? 'border-emerald-500/40 bg-emerald-950/15' 
-                        : isCurrent 
-                            ? 'border-sky-400 bg-sky-950/30 pulse-active shadow-lg shadow-sky-500/20' 
-                            : 'border-slate-800/80 opacity-60 bg-slate-900/40'
+                    isCompleted
+                        ? 'border-emerald-500/40 bg-emerald-950/15'
+                        : isCurrent
+                            ? 'border-sky-400 bg-sky-950/30 pulse-active shadow-lg shadow-sky-500/20'
+                            : isPlayable
+                                ? 'border-sky-500/30 bg-slate-900/60'
+                                : 'border-slate-800/80 opacity-60 bg-slate-900/40'
                 }`;
 
                 let iconHtml = '';
@@ -1381,6 +1423,8 @@
                     iconHtml = `<div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-emerald-500 text-slate-950 flex items-center justify-center font-extrabold text-sm sm:text-base shadow-md shadow-emerald-500/30 shrink-0"><i class="fa-solid fa-check"></i></div>`;
                 } else if (isCurrent) {
                     iconHtml = `<div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-sky-500 to-indigo-600 text-white flex items-center justify-center font-extrabold text-sm sm:text-base shadow-md shadow-sky-500/40 shrink-0 animate-bounce">${uNum}</div>`;
+                } else if (isPlayable) {
+                    iconHtml = `<div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-slate-800 text-sky-300 border border-sky-500/30 flex items-center justify-center font-extrabold text-sm sm:text-base shrink-0">${uNum}</div>`;
                 } else {
                     iconHtml = `<div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-slate-800 text-slate-500 flex items-center justify-center font-bold text-sm sm:text-base shrink-0"><i class="fa-solid fa-lock"></i></div>`;
                 }
@@ -1406,6 +1450,8 @@
                     actionBtnHtml = `<button onclick="openUnitModal(${uNum})" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-emerald-400 font-bold text-xs border border-emerald-500/30 transition shrink-0 flex items-center gap-1"><i class="fa-solid fa-rotate-left text-[10px]"></i><span class="hidden xs:inline">Tekrar</span></button>`;
                 } else if (isCurrent) {
                     actionBtnHtml = `<button onclick="openUnitModal(${uNum})" class="px-3 sm:px-3.5 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs shadow-md shadow-sky-500/30 transition shrink-0 flex items-center gap-1"><span>BAŞLA</span><i class="fa-solid fa-play text-[9px]"></i></button>`;
+                } else if (isPlayable) {
+                    actionBtnHtml = `<button onclick="openUnitModal(${uNum})" class="px-3 sm:px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs border border-sky-500/30 transition shrink-0 flex items-center gap-1"><span>BAŞLA</span><i class="fa-solid fa-play text-[9px]"></i></button>`;
                 } else {
                     actionBtnHtml = `<button onclick="showLockedAlert(${uNum})" class="px-2 sm:px-2.5 py-1.5 rounded-xl bg-slate-800/50 text-slate-500 font-bold text-xs cursor-not-allowed shrink-0 flex items-center gap-1"><i class="fa-solid fa-lock text-[9px]"></i><span class="hidden xs:inline">Kilitli</span></button>`;
                 }
@@ -1428,7 +1474,7 @@
                                 <h4 class="font-extrabold text-xs sm:text-sm text-white truncate">Vize Denemesi (1-4. Üniteler)</h4>
                             </div>
                         </div>
-                        <button onclick="switchTab('exams'); loadExam(0);" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs transition shrink-0">Denemeyi Çöz</button>
+                        <button onclick="switchTab('exams'); requestLoadExam(0);" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs transition shrink-0">Denemeyi Çöz</button>
                     `;
                     container.appendChild(vizeGate);
                 }
@@ -1448,7 +1494,7 @@
                                 <h4 class="font-extrabold text-xs sm:text-sm text-white truncate">Dönem Sonu Şampiyonluk Sınavı</h4>
                             </div>
                         </div>
-                        <button onclick="switchTab('exams'); loadExam(2);" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition shrink-0">Finali Çöz</button>
+                        <button onclick="switchTab('exams'); requestLoadExam(2);" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition shrink-0">Finali Çöz</button>
                     `;
                     container.appendChild(finalGate);
                 }
@@ -1490,7 +1536,7 @@ Bu seviyenin kilidini açmak için Seviye ${unitNum - 1}'i tamamlayın veya 'Kil
                 });
             });
 
-            unitQuizQuestions = allQuestions.sort(() => 0.5 - Math.random()).slice(0, 3);
+            unitQuizQuestions = shuffleArray(allQuestions).slice(0, 3).map(shuffleQuestionOptions);
             unitQuizCurrentIdx = 0;
 
             document.getElementById('modalUnitIconBox').textContent = unitNum;
@@ -1765,16 +1811,84 @@ Bu seviyenin kilidini açmak için Seviye ${unitNum - 1}'i tamamlayın veya 'Kil
             renderUnitModalStep();
         }
 
+        // ================= ŞIK KARIŞTIRMA =================
+        // Veri setinde doğru cevaplar B/C şıklarında yoğunlaşıyor; her gösterimde şıkları
+        // karıştırıp yeniden harflendiriyoruz ki "hep B" stratejisi işe yaramasın.
+        const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E'];
+        const PINNED_OPTION_RE = /hepsi|hiçbiri|yukarıdaki/i;
+
+        function shuffleArray(arr) {
+            const a = arr.slice();
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        function shuffleQuestionOptions(q) {
+            const parsed = (q.options || []).map(opt => {
+                const m = opt.trim().match(/^([A-E])\)\s*(.*)$/s);
+                return m ? { key: m[1], text: m[2] } : null;
+            });
+            if (parsed.length < 2 || parsed.some(p => !p)) return q;
+
+            // "Hepsi / Hiçbiri / Yukarıdakiler" gibi şıklar yerinde (sonda) kalır
+            const movable = parsed.filter(p => !PINNED_OPTION_RE.test(p.text));
+            const pinned = parsed.filter(p => PINNED_OPTION_RE.test(p.text));
+            const ordered = shuffleArray(movable).concat(pinned);
+
+            let newCorrect = q.correct_answer;
+            const options = ordered.map((p, i) => {
+                if (p.key === q.correct_answer) newCorrect = OPTION_LETTERS[i];
+                return `${OPTION_LETTERS[i]}) ${p.text}`;
+            });
+            return Object.assign({}, q, { options, correct_answer: newCorrect });
+        }
+
         // ================= TAB 2: EXAMS ENGINE =================
+        let examFinished = false;
+
+        function isExamInProgress() {
+            return !examFinished && !!document.querySelector('#examQuestionsContainer input[type="radio"]:checked');
+        }
+
+        function confirmDiscardExam() {
+            if (!isExamInProgress()) return true;
+            return confirm('Devam eden deneme sınavındaki cevapların silinecek. Emin misin?');
+        }
+
+        function requestLoadExam(examIdx) {
+            if (!confirmDiscardExam()) {
+                const selector = document.getElementById('examSelector');
+                if (selector && currentExam) selector.value = String(currentExam._index);
+                return;
+            }
+            loadExam(examIdx);
+        }
+
         function loadExam(examIdx) {
             if (!currentCourse) return;
             const exams = currentCourse.exams || [];
-            currentExam = exams[examIdx] || exams[0];
-            if (!currentExam) return;
+            examIdx = parseInt(examIdx, 10) || 0;
+            const baseExam = exams[examIdx] || exams[0];
+            if (!baseExam) return;
+            currentExam = Object.assign({}, baseExam, {
+                _index: exams[examIdx] ? examIdx : 0,
+                questions: (baseExam.questions || []).map(shuffleQuestionOptions)
+            });
+            examFinished = false;
+
+            const selector = document.getElementById('examSelector');
+            if (selector) selector.value = String(currentExam._index);
 
             clearInterval(examTimerInterval);
             examTimeLeft = 1800;
             updateTimerDisplay();
+            const timerBtn = document.getElementById('examTimerBtn');
+            timerBtn.innerHTML = '<i class="fa-solid fa-play mr-1 text-emerald-400"></i>Başlat';
+            timerBtn.onclick = startExamTimer;
+            timerBtn.disabled = false;
             document.getElementById('examResultCard').classList.add('hidden');
 
             const container = document.getElementById('examQuestionsContainer');
@@ -1843,9 +1957,14 @@ Bu seviyenin kilidini açmak için Seviye ${unitNum - 1}'i tamamlayın veya 'Kil
 
         function finishExam() {
             clearInterval(examTimerInterval);
-            if (!currentExam) return;
+            if (!currentExam || examFinished) return;
+            examFinished = true;
 
             SoundFX.playClick();
+            // Sonuç açıklandıktan sonra cevap değiştirilemesin
+            document.querySelectorAll('#examQuestionsContainer input[type="radio"]').forEach(r => r.disabled = true);
+            const timerBtn = document.getElementById('examTimerBtn');
+            timerBtn.disabled = true;
             const questions = currentExam.questions || [];
             let correct = 0; let wrong = 0; let empty = 0;
 
@@ -1870,7 +1989,8 @@ Bu seviyenin kilidini açmak için Seviye ${unitNum - 1}'i tamamlayın veya 'Kil
             const net = Math.max(0, correct - (wrong / 4));
             const puan = Math.round(net * 5);
 
-            ProgressManager.addXP(50);
+            // XP her deneme sınavı için yalnızca ilk bitirişte verilir
+            const xpGiven = ProgressManager.markOnce('completedExams', getActiveCourseKey(), currentExam._index, 50);
             if (puan >= 50) SoundFX.playSuccess(); else SoundFX.playError();
             if (puan >= 70 && typeof confetti === 'function') confetti({ particleCount: 70, spread: 60 });
 
@@ -1881,6 +2001,7 @@ Bu seviyenin kilidini açmak için Seviye ${unitNum - 1}'i tamamlayın veya 'Kil
                         <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">AÖF SINAV KARNESİ</span>
                         <h4 class="text-lg font-extrabold text-white mt-1">Sınav Puanınız: <span class="${puan >= 50 ? 'text-emerald-400' : 'text-rose-400'}">${puan} / 100</span></h4>
                         <p class="text-xs text-slate-300 mt-0.5">Net Sayınız: <b>${net.toFixed(2)}</b> • Doğru: <b>${correct}</b> • Yanlış: <b>${wrong}</b> • Boş: <b>${empty}</b></p>
+                        <p class="text-[10px] text-slate-500 mt-0.5">${xpGiven ? '+50 XP kazandın! ' : ''}Tekrar çözmek için deneme seçiciden sınavı yeniden yükleyebilirsin (şıklar yeniden karıştırılır).</p>
                     </div>
                     <div class="text-right">
                         <span class="text-xs font-bold text-slate-400">Harf Notu Karşılığı:</span>
@@ -1932,14 +2053,17 @@ Bu seviyenin kilidini açmak için Seviye ${unitNum - 1}'i tamamlayın veya 'Kil
 
         function shuffleFlashcards() {
             SoundFX.playClick();
-            flashcardsData.sort(() => 0.5 - Math.random());
+            flashcardsData = shuffleArray(flashcardsData);
             currentFlashcardIdx = 0;
             displayFlashcard();
         }
 
         function markFlashcardLearned() {
+            if (flashcardsData.length === 0) return;
             SoundFX.playSuccess();
-            ProgressManager.addXP(10);
+            // XP her kart için yalnızca bir kez verilir
+            const fc = flashcardsData[currentFlashcardIdx];
+            ProgressManager.markOnce('learnedFlashcards', getActiveCourseKey(), fc.id ?? fc.question, 10);
             nextFlashcard();
         }
 
@@ -1978,8 +2102,8 @@ Bu seviyenin kilidini açmak için Seviye ${unitNum - 1}'i tamamlayın veya 'Kil
         }
 
         function calcAmortisman() {
-            const maliyet = parseFloat(document.getElementById('amortMaliyet').value) || 0;
-            const omur = parseInt(document.getElementById('amortOmur').value) || 1;
+            const maliyet = readNumber('amortMaliyet', 0);
+            const omur = Math.max(1, parseInt(document.getElementById('amortOmur').value, 10) || 1);
             const yontem = document.getElementById('amortYontem').value;
             const box = document.getElementById('amortResultBox');
 
@@ -2000,10 +2124,21 @@ Bu seviyenin kilidini açmak için Seviye ${unitNum - 1}'i tamamlayın veya 'Kil
             }
         }
 
+        // Boş/geçersiz girişte varsayılanı kullanır; 0 gibi geçerli değerleri korur ("|| x" 0'ı ezerdi)
+        function readNumber(id, fallback) {
+            const v = parseFloat(document.getElementById(id).value);
+            return Number.isFinite(v) ? v : fallback;
+        }
+
         function calcKeynesMultiplier() {
-            const mpc = parseFloat(document.getElementById('calcMpcInput').value) || 0.8;
-            const dy = parseFloat(document.getElementById('calcYatirimArtisi').value) || 10;
+            const mpc = readNumber('calcMpcInput', 0.8);
+            const dy = readNumber('calcYatirimArtisi', 10);
             const box = document.getElementById('keynesResultBox');
+
+            if (mpc < 0 || mpc >= 1) {
+                box.innerHTML = `<div class="text-rose-400 font-bold">MPC 0 ile 1 arasında olmalı (1 olursa tasarruf sıfırlanır, çarpan tanımsız olur).</div>`;
+                return;
+            }
 
             const mps = 1 - mpc;
             const k = 1 / mps;
@@ -2016,10 +2151,15 @@ Bu seviyenin kilidini açmak için Seviye ${unitNum - 1}'i tamamlayın veya 'Kil
         }
 
         function calcParabol() {
-            const a = parseFloat(document.getElementById('parabolA').value) || 1;
-            const b = parseFloat(document.getElementById('parabolB').value) || 0;
-            const c = parseFloat(document.getElementById('parabolC').value) || 0;
+            const a = readNumber('parabolA', 1);
+            const b = readNumber('parabolB', 0);
+            const c = readNumber('parabolC', 0);
             const box = document.getElementById('parabolResultBox');
+
+            if (a === 0) {
+                box.innerHTML = `<div class="text-rose-400 font-bold">a = 0 olursa fonksiyon doğrusaldır, parabol (tepe noktası) yoktur.</div>`;
+                return;
+            }
 
             const r = -b / (2 * a);
             const k = (a * r * r) + (b * r) + c;
@@ -2155,18 +2295,11 @@ Bu seviyenin kilidini açmak için Seviye ${unitNum - 1}'i tamamlayın veya 'Kil
             window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
         }
 
-        // Bulletproof horizontal scroll lock: prevent any lateral drift on mobile touch
-        window.addEventListener('scroll', () => {
-            if (window.scrollX !== 0) {
-                window.scrollTo(0, window.scrollY);
-            }
-        }, { passive: true });
-
         // Service Worker Registration for PWA Offline Functionality & Auto-Update
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 window.scrollTo(0, 0);
-                navigator.serviceWorker.register('./sw.js?v=5').then(reg => {
+                navigator.serviceWorker.register('./sw.js').then(reg => {
                     reg.update();
                     reg.addEventListener('updatefound', () => {
                         const newWorker = reg.installing;
@@ -2178,9 +2311,6 @@ Bu seviyenin kilidini açmak için Seviye ${unitNum - 1}'i tamamlayın veya 'Kil
                     });
                 }).catch(() => {});
             });
-        }
-        if ('caches' in window) {
-            ['aof-ybs-cache-v1', 'aof-ybs-cache-v2', 'aof-ybs-cache-v3', 'aof-ybs-cache-v4'].forEach(k => caches.delete(k));
         }
     </script>
 </body>
