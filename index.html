@@ -55,16 +55,28 @@
             max-width: 100%;
         }
 
+        /*
+         * DİKKAT: body'ye overflow-x: hidden VERMEYİN. overflow-x 'hidden' olunca overflow-y
+         * otomatik 'auto' olur ve body kendi kaydırma kutusuna dönüşür. Bu durumda:
+         *  - overscroll-behavior ile birlikte kaydırma sayfaya aktarılamaz (tekerlek/dokunma ölür)
+         *  - sticky header body'ye yapışır ve sayfayla birlikte kayıp gider
+         * 'clip' yatay taşmayı keser ama kaydırma kutusu oluşturmaz.
+         */
         html, body {
             touch-action: manipulation;
             -webkit-tap-highlight-color: transparent;
-            overscroll-behavior-y: none;
-            overflow-x: hidden !important;
-            max-width: 100vw !important;
-            width: 100% !important;
-            position: relative;
+            width: 100%;
             margin: 0;
             padding: 0;
+        }
+        html {
+            overflow-x: hidden;           /* html'deki değer viewport'a aktarılır; güvenli */
+            overscroll-behavior-y: none;  /* pull-to-refresh'i yalnızca kök kaydırıcıda kapat */
+        }
+        body {
+            position: relative;
+            overflow-x: hidden;           /* clip desteklemeyen eski tarayıcılar için */
+            overflow-x: clip;
         }
 
         /* 3D Flip Card Styles */
@@ -109,13 +121,14 @@
             animation: unlockAnim 0.35s ease-out forwards;
         }
 
-        /* Safe padding for iOS notches and bottom dock */
+        /* Safe padding for iOS notches and bottom dock
+           (Tailwind CDN stilleri bu bloktan SONRA eklenir; aynı elemana py-* vermeyin, bunu ezer) */
         .safe-bottom-pad {
             padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 16px));
         }
     </style>
 </head>
-<body class="bg-[#090d16] text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-sky-500 selection:text-white w-full max-w-full overflow-x-hidden">
+<body class="bg-[#090d16] text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-sky-500 selection:text-white w-full max-w-full">
 
     <!-- ================= TOP APP HEADER ================= -->
     <header class="sticky top-0 z-40 glass-panel border-b border-slate-800/90 px-2 sm:px-4 pt-[env(safe-area-inset-top,0px)] w-full max-w-full overflow-hidden">
@@ -166,7 +179,7 @@
     </header>
 
     <!-- ================= MAIN CONTAINER ================= -->
-    <main class="flex-1 max-w-5xl w-full mx-auto px-2.5 sm:px-6 py-3 safe-bottom-pad overflow-x-hidden">
+    <main class="flex-1 max-w-5xl w-full mx-auto px-2.5 sm:px-6 pt-3 safe-bottom-pad overflow-x-clip">
 
         <!-- ================= TOP COACH BANNER ================= -->
         <div id="coachBanner" class="glass-panel rounded-2xl p-3 sm:p-4 border border-sky-500/25 mb-4 relative overflow-hidden shadow-lg shadow-sky-950/20 w-full max-w-full">
@@ -598,7 +611,7 @@
                 </button>
             </div>
 
-            <div id="courseModalList" class="p-3 sm:p-4 space-y-2.5 overflow-y-auto">
+            <div id="courseModalList" class="p-3 sm:p-4 space-y-2.5 overflow-y-auto overscroll-contain">
                 <!-- Dynamically populated with beautiful course cards -->
             </div>
 
@@ -648,7 +661,7 @@
             </div>
 
             <!-- Modal Body -->
-            <div id="unitModalBody" class="p-3.5 sm:p-5 overflow-y-auto flex-1 space-y-3.5"></div>
+            <div id="unitModalBody" class="p-3.5 sm:p-5 overflow-y-auto overscroll-contain flex-1 space-y-3.5"></div>
 
             <!-- Modal Footer -->
             <div id="unitModalFooter" class="p-3 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between"></div>
@@ -677,7 +690,7 @@
                 </button>
             </div>
 
-            <div class="p-4 overflow-y-auto flex-1 space-y-2.5">
+            <div class="p-4 overflow-y-auto overscroll-contain flex-1 space-y-2.5">
                 <p class="text-xs text-slate-300 font-semibold mb-1">Koçuna ne sormak istersin?</p>
                 
                 <div class="space-y-1.5">
@@ -2281,13 +2294,6 @@ Bu seviyenin kilidini açmak için Seviye ${unitNum - 1}'i tamamlayın veya 'Kil
 
             window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
         }
-
-        // Bulletproof horizontal scroll lock: prevent any lateral drift on mobile touch
-        window.addEventListener('scroll', () => {
-            if (window.scrollX !== 0) {
-                window.scrollTo(0, window.scrollY);
-            }
-        }, { passive: true });
 
         // Service Worker Registration for PWA Offline Functionality & Auto-Update
         if ('serviceWorker' in navigator) {
